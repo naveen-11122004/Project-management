@@ -12,7 +12,7 @@ async function startServer() {
     console.log('[SERVER] Starting Express server...\n');
     const app = createApp();
 
-    const server = app.listen(env.PORT, () => {
+    const server = app.listen(env.PORT, '0.0.0.0', () => {
       console.log(`[SERVER] Backend running on port ${env.PORT}.`);
       console.log(`[SERVER] API endpoint: http://localhost:${env.PORT}/api`);
       console.log('==================================================\n');
