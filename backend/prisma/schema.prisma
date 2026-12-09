@@ -1,0 +1,677 @@
+// FlowExec Prisma schema.
+// Modeled directly from the existing frontend models in src/types/index.ts so
+// the backend represents the same concepts the React app already uses.
+
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- enums ----
+// Mirrors `Role` (src/types/index.ts:5)
+
+enum Role {
+  ADMIN
+  PROJECT_MANAGER
+  TEAM_LEADER
+  MEMBER
+}
+
+// Mirrors `UserStatus` (src/types/index.ts:7)
+enum UserStatus {
+  INVITATION_PENDING
+  ACTIVE
+  INACTIVE
+}
+
+// Module Access Request Statuses
+enum AccessRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// Mirrors `User.authProvider` (src/types/index.ts:116)
+enum AuthProvider {
+  PASSWORD
+  GOOGLE
+  MICROSOFT
+  OKTA
+  SAML
+}
+
+// Mirrors `ProjectStatus` (src/types/index.ts:9)
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+// Mirrors `Task.type` (src/types/index.ts:251). The frontend value is the
+// literal string "SUB-TASK", so the enum value is mapped back to it.
+enum WorkItemType {
+  EPIC
+  STORY
+  TASK
+  SUB_TASK @map("SUB-TASK")
+  FEATURE
+  BUG_FIX
+  IMPROVEMENT
+}
+
+// Mirrors `TaskStatus` (src/types/index.ts:11)
+enum WorkItemStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  TESTING
+  BUG_FIX
+  RETEST
+  BLOCKED
+  DONE
+}
+
+// Mirrors `Priority` (src/types/index.ts:13)
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum TeamStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum TeamMemberRole {
+  PROJECT_MANAGER
+  ASSISTANT_PROJECT_MANAGER
+  TEAM_LEADER
+  MEMBER
+}
+
+enum ProjectMemberRole {
+  PROJECT_MANAGER
+  ASSISTANT_PROJECT_MANAGER
+  CONTRIBUTOR
+  VIEWER
+  MEMBER
+  DESIGNER
+}
+
+// ---------------------------------------------------------------- models ----
+
+// Mirrors `User` (src/types/index.ts:103-120). `passwordHash` is the only
+// backend-only field and is never returned by the API.
+model User {
+  id               String       @id @default(uuid())
+  organizationId   String
+  employeeId       String
+  name             String
+  email            String
+  role             Role
+  status           UserStatus   @default(INVITATION_PENDING)
+  // Plain reference: Team management API is a later milestone, so no Team table yet.
+  teamId           String?
+  jobTitle         String?
+  avatarColor      String
+  avatarUrl        String?
+  authProvider     AuthProvider @default(PASSWORD)
+  passwordHash     String?
+  ssoExternalId    String?
+  microsoftTenantId String?
+  storageUsedBytes Int          @default(0)
+  lastActiveAt     DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  accessRequests   AccessRequest[]
+  moduleAccesses   UserModuleAccess[]
+
+  @@unique([organizationId, email])
+  @@unique([microsoftTenantId, ssoExternalId])
+  @@index([microsoftTenantId])
+  @@index([role])
+  @@index([status])
+  @@index([teamId])
+  @@map("users")
+}
+
+// Mirrors `Team` (src/types/index.ts).
+model Team {
+  id               String           @id @default(uuid())
+  organizationId   String           @default("org-001")
+  name             String
+  description      String           @default("")
+  color            String           @default("#2563eb")
+  status           TeamStatus       @default(ACTIVE)
+  teamLeaderId     String?
+  projectManagerId String?
+  assistantPmId    String?
+  memberIds        String[]         @default([])
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  memberships      TeamMembership[]
+
+  @@index([organizationId])
+  @@index([status])
+  @@map("teams")
+}
+
+model TeamMembership {
+  id        String         @id @default(uuid())
+  teamId    String
+  userId    String
+  role      TeamMemberRole @default(MEMBER)
+  joinedAt  DateTime       @default(now())
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  team      Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([teamId])
+  @@index([userId])
+  @@map("team_memberships")
+}
+
+// Mirrors `Project` (src/types/index.ts:175-194).
+model Project {
+  id               String              @id
+  key              String?
+  category         String?
+  organizationId   String              @default("org-001")
+  piId             String?
+  name             String
+  description      String              @default("")
+  type             String
+  status           ProjectStatus       @default(PLANNING)
+  startDate        DateTime
+  targetDate       DateTime
+  projectManagerId String
+  assistantPmId    String?
+  workflowId       String?
+  currentStageId   String?
+  teamIds          String[]            @default([])
+  progress         Int                 @default(0)
+  createdByAdminId String
+  fieldConfig      Json?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  pi                     ProgramIncrement?      @relation("CurrentPiProjects", fields: [piId], references: [id], onDelete: SetNull)
+  memberships            ProjectMembership[]
+  programIncrements      ProgramIncrement[]
+  piAllocations          ProjectPiAllocation[]
+  sprints                Sprint[]
+  workflows              Workflow[]
+  customFieldDefinitions CustomFieldDefinition[]
+
+  @@index([organizationId])
+  @@index([piId])
+  @@index([status])
+  @@index([projectManagerId])
+  @@map("projects")
+}
+
+model Workflow {
+  id            String    @id
+  projectId     String
+  name          String
+  description   String?   @default("")
+  stages        Json      @default("[]")
+  transitions   Json      @default("[]")
+  nodePositions Json      @default("{}")
+  status        String    @default("ACTIVE")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("workflows")
+}
+
+model ProjectMembership {
+  id         String            @id @default(uuid())
+  projectId  String
+  userId     String
+  role       ProjectMemberRole @default(MEMBER)
+  assignedAt DateTime          @default(now())
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+  @@map("project_memberships")
+}
+
+model ProgramIncrement {
+  id                    String    @id @default(uuid())
+  organizationId        String    @default("org-001")
+  projectId             String?
+  number                Int
+  name                  String
+  title                 String?
+  description           String?   @default("")
+  goal                  String?   @default("")
+  status                String    @default("PLANNED")
+  durationMonths        Int?
+  startDate             DateTime?
+  endDate               DateTime?
+  iterationDurationDays Int?
+  creationRequestId     String?
+  createdById           String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  project               Project?              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projects              Project[]             @relation("CurrentPiProjects")
+  projectAllocations    ProjectPiAllocation[]
+  sprints               Sprint[]
+
+  @@index([organizationId, number])
+  @@index([projectId])
+  @@map("program_increments")
+}
+
+model ProjectPiAllocation {
+  id                  String    @id @default(uuid())
+  projectId           String
+  piId                String
+  status              String    @default("ACTIVE")
+  transferredFromPiId String?
+  transferredToPiId   String?
+  transferredAt       DateTime?
+  transferredById     String?
+  notes               String?   @default("")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  programIncrement ProgramIncrement @relation(fields: [piId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, piId])
+  @@index([piId])
+  @@index([projectId])
+  @@map("project_pi_allocations")
+}
+
+model Sprint {
+  id                String           @id @default(uuid())
+  projectId         String
+  piId              String
+  iterationNumber   String
+  name              String
+  goal              String?          @default("")
+  status            String           @default("PLANNED")
+  startDate         DateTime?
+  endDate           DateTime?
+  taskIds           String[]         @default([])
+  teamLeaderId      String?
+  memberIds         String[]         @default([])
+  isArchived        Boolean          @default(false)
+  creationRequestId String?
+  createdById       String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  project           Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  programIncrement  ProgramIncrement @relation(fields: [piId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([piId])
+  @@index([status])
+  @@map("sprints")
+}
+
+// Mirrors `Task` (src/types/index.ts:235-274) - the work item hierarchy.
+// `parentId` is the IMMEDIATE parent, so the chain is:
+//   EPIC (parentId = null) -> STORY/TASK (parentId = epic.id)
+//     -> SUB-TASK (parentId = task.id). No flattening, no hardcoding.
+model WorkItem {
+  id                 String         @id @default(uuid())
+  key                String?
+  projectId          String
+  parentId           String?
+  title              String
+  description        String         @default("")
+  descriptionHtml    String?
+  type               WorkItemType
+  status             WorkItemStatus @default(TODO)
+  priority           Priority       @default(MEDIUM)
+  // Plain references (same style as the frontend): deleting a user must never
+  // break or cascade over the hierarchy.
+  assigneeId         String?
+  ownerId            String?
+  reporterId         String
+  sprintId           String?
+  piId               String?
+  dueDate            DateTime?
+  targetStartDate    DateTime?
+  targetEndDate      DateTime?
+  storyPoints        Int?
+  estimatedHours     Float?
+  loggedHours        Float          @default(0)
+  acceptanceCriteria String?
+  acChecklist        Json?          @default("[]")
+  resolution         String?
+  component          String?
+  components         String[]       @default([])
+  severity           String?
+  environment        String?
+  reproducible       String?
+  rootCause          String?
+  functionalityIssue String?
+  stepsToReproduce   String?
+  expectedResult     String?
+  actualResult       String?
+  customCards        Json?          @default("[]")
+  customFieldValues  Json?          @default("{}")
+  statusTransitions  Json?          @default("[]")
+  comments           Json?          @default("[]")
+  tags               String[]       @default([])
+  attachments        String[]       @default([])
+  isDeleted          Boolean        @default(false)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  // Self-referencing hierarchy: parentId points at the immediate parent.
+  parent    WorkItem?      @relation("WorkItemHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children  WorkItem[]     @relation("WorkItemHierarchy")
+  linksFrom WorkItemLink[] @relation("WorkItemLinksFrom")
+  linksTo   WorkItemLink[] @relation("WorkItemLinksTo")
+
+  @@index([projectId])
+  @@index([parentId])
+  @@index([type])
+  @@index([assigneeId])
+  @@index([key])
+  @@index([sprintId])
+  @@index([piId])
+  @@index([isDeleted])
+  @@map("work_items")
+}
+
+// Mirrors `Activity` (src/types/index.ts:401-412). Written by the Admin User
+// API so the Admin console audit card has real data. `userId` (the actor) is a
+// plain reference on purpose: the audit trail must survive user deletion.
+model Activity {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  action         String
+  entityType     String
+  entityId       String
+  entityTitle    String
+  projectId      String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("activities")
+}
+
+// Workspace Module Access Request
+model AccessRequest {
+  id              String              @id @default(uuid())
+  userId          String
+  moduleKey       String
+  reason          String?
+  status          AccessRequestStatus @default(PENDING)
+  requestedAt     DateTime            @default(now())
+  reviewedAt      DateTime?
+  reviewedBy      String?
+  rejectionReason String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([moduleKey])
+  @@map("access_requests")
+}
+
+// User Approved Module Access
+model UserModuleAccess {
+  id         String   @id @default(uuid())
+  userId     String
+  moduleKey  String
+  grantedBy  String
+  grantedAt  DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, moduleKey])
+  @@index([userId])
+  @@map("user_module_access")
+}
+
+// User and Admin notifications
+model Notification {
+  id             String   @id @default(uuid())
+  organizationId String   @default("org-001")
+  userId         String
+  title          String
+  message        String
+  type           String   @default("MEMBER_LOGIN")
+  read           Boolean  @default(false)
+  link           String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@index([read])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// Work item dependency links (blocks, relates to, duplicates, etc.)
+model WorkItemLink {
+  id              String   @id @default(uuid())
+  taskId          String
+  dependsOnTaskId String
+  type            String   @default("BLOCKS")
+  comment         String?
+  createdAt       DateTime @default(now())
+
+  task            WorkItem @relation("WorkItemLinksFrom", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOnTask   WorkItem @relation("WorkItemLinksTo", fields: [dependsOnTaskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, dependsOnTaskId, type])
+  @@index([taskId])
+  @@index([dependsOnTaskId])
+  @@map("work_item_links")
+}
+
+// Dynamic custom field schemas configured per project & work item type
+model CustomFieldDefinition {
+  id                   String   @id @default(uuid())
+  projectId            String
+  name                 String
+  label                String
+  type                 String   @default("TEXT")
+  options              Json?    @default("[]")
+  required             Boolean  @default(false)
+  applicableIssueTypes String[] @default([])
+  createdById          String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  project              Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("custom_field_definitions")
+}
+
+// Organization profile, storage quotas & Admin Settings (single org record + audit trail)
+model Organization {
+  id                       String   @id @default("org-001")
+  name                     String   @default("Invictus Tec")
+  slug                     String   @default("invictus-tec")
+  storageUsedBytes         Float    @default(0)
+  storageLimitBytes        Float    @default(10737418240)
+  storagePlan              String   @default("STARTER")
+  maxFileSizeLimitBytes    Float    @default(26214400)
+  perUserStorageLimitBytes Float    @default(2147483648)
+  adminSettings            Json?    @default("{}")
+  auditLog                 Json?    @default("[]")
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@map("organizations")
+}
+
+// Personal & task-linked To-Do items persisted per user
+model Todo {
+  id          String    @id @default(uuid())
+  userId      String
+  taskId      String?
+  projectId   String?
+  title       String
+  notes       String?   @default("")
+  priority    String    @default("MEDIUM")
+  source      String    @default("PERSONAL")
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  dueDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([taskId])
+  @@map("todos")
+}
+
+// Per-user UI preferences (notification prefs, workspace tabs, pinned queue members, etc.)
+model UserPreference {
+  id        String   @id @default(uuid())
+  userId    String
+  key       String
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, key])
+  @@index([userId])
+  @@map("user_preferences")
+}
+
+// Uploaded file / attachment records metadata + payload URL
+model FileRecord {
+  id               String    @id @default(uuid())
+  organizationId   String    @default("org-001")
+  projectId        String?
+  taskId           String?
+  bugId            String?
+  uploadedById     String?
+  fileName         String
+  originalFileName String?
+  fileUrl          String
+  fileSize         Int       @default(0)
+  mimeType         String    @default("application/octet-stream")
+  checksum         String?
+  version          Int       @default(1)
+  versionGroupId   String?
+  isLatestVersion  Boolean   @default(true)
+  isDeleted        Boolean   @default(false)
+  deletedAt        DateTime?
+  deletedById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([taskId])
+  @@index([bugId])
+  @@index([isDeleted])
+  @@map("file_records")
+}
+
+// Release Management versions per project
+model Release {
+  id          String    @id @default(uuid())
+  projectId   String
+  name        String
+  version     String?
+  description String?   @default("")
+  status      String    @default("PLANNED")
+  releaseDate DateTime?
+  progress    Int       @default(0)
+  taskIds     String[]  @default([])
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([projectId])
+  @@map("releases")
+}
+
+// Automation Rules
+model AutomationRule {
+  id          String   @id @default(uuid())
+  projectId   String?
+  name        String
+  trigger     String
+  condition   Json?
+  action      Json?
+  enabled     Boolean  @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([projectId])
+  @@map("automation_rules")
+}
+
+// Saved Issue Search Filters per user
+model SavedFilter {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  filters   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("saved_filters")
+}
+
+// Sprint Retrospective Items
+model RetrospectiveItem {
+  id         String   @id @default(uuid())
+  sprintId   String
+  projectId  String?
+  category   String   @default("WENT_WELL")
+  content    String
+  authorId   String?
+  votes      String[] @default([])
+  status     String?  @default("OPEN")
+  assigneeId String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([sprintId])
+  @@map("retrospective_items")
+}
+

@@ -1,0 +1,17 @@
+{
+  "watch": [
+    "src",
+    "migrations",
+    "scripts",
+    ".env"
+  ],
+  "ext": "ts,js,json,sql",
+  "ignore": [
+    "node_modules",
+    "dist",
+    "tests",
+    "*.log"
+  ],
+  "exec": "tsx src/server.ts",
+  "delay": 200
+}

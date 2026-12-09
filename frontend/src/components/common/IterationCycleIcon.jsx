@@ -1,0 +1,65 @@
+import React, { useId } from 'react';
+
+
+
+
+
+
+
+/**
+ * FlowExec iteration / work-item marker: a segmented cycle (three rounded arc
+ * segments of one ring) with a directional arrowhead closing the gap — the
+ * visual of work moving around an iteration loop rather than a document,
+ * clipboard or sparkle.
+ *
+ * Single shared implementation used by WorkItemIcon so every issue/task list
+ * row (Iterations, Iteration Board, search, work queue) shows the same glyph.
+ * The SVG is size-agnostic (callers pass w-/h- classes like any lucide icon),
+ * stays sharp from 14px up and keeps the existing row tile sizing untouched.
+ * Decorative by default (aria-hidden); pass `title` to expose it as an image.
+ */
+export const IterationCycleIcon = ({ title, className = '' }) => {
+  const gradientId = `ici-${useId().replace(/:/g, '')}`;
+
+  return (/*#__PURE__*/
+    React.createElement("svg", {
+      viewBox: "0 0 24 24",
+      fill: "none",
+      className: className,
+      role: title ? 'img' : undefined,
+      "aria-hidden": title ? undefined : true,
+      focusable: "false" },
+
+    title && /*#__PURE__*/React.createElement("title", null, title), /*#__PURE__*/
+    React.createElement("defs", null, /*#__PURE__*/
+    React.createElement("linearGradient", {
+      id: gradientId,
+      x1: "4",
+      y1: "4",
+      x2: "20",
+      y2: "20",
+      gradientUnits: "userSpaceOnUse" }, /*#__PURE__*/
+
+    React.createElement("stop", { offset: "0", stopColor: "#115E59" }), /*#__PURE__*/
+    React.createElement("stop", { offset: "0.55", stopColor: "#0F766E" }), /*#__PURE__*/
+    React.createElement("stop", { offset: "1", stopColor: "#059669" })
+    )
+    ), /*#__PURE__*/
+
+
+    React.createElement("g", {
+      stroke: `url(#${gradientId})`,
+      strokeWidth: "2",
+      strokeLinecap: "round",
+      fill: "none" }, /*#__PURE__*/
+
+    React.createElement("path", { d: "M14.87 4.11A8.4 8.4 0 0 1 19.61 15.55" }), /*#__PURE__*/
+    React.createElement("path", { d: "M17.4 18.43A8.4 8.4 0 0 1 5.12 16.82" }), /*#__PURE__*/
+    React.createElement("path", { d: "M3.73 13.46A8.4 8.4 0 0 1 11.27 3.63" })
+    ), /*#__PURE__*/
+
+
+    React.createElement("path", { d: "M11.4 5.12L14.56 3.34L11.14 2.14Z", fill: `url(#${gradientId})` })
+    ));
+
+};

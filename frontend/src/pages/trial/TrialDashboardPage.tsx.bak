@@ -1,0 +1,624 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Folder, ListTodo, CheckCircle2, PlayCircle, MoreVertical,
+  ArrowRight, Crown, X, Check, Lock, HelpCircle, ExternalLink,
+  ChevronDown, FileText, Users, Shield, Settings, Plug,
+  FolderPlus, GitBranch, BarChart3, AlertCircle, Edit3,
+  Calendar, Sparkles, Layout
+} from 'lucide-react';
+import {
+  PieChart, Pie, Cell, ResponsiveContainer,
+  AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid
+} from 'recharts';
+import { TRIAL_VS_PRO_FEATURES } from '../../data/trialData';
+import { UpgradeModal } from '../../components/trial/UpgradeModal';
+import { useTrialStore } from '../../store/trialStore';
+import { useAuthStore } from '../../store/authStore';
+import { useAppStore } from '../../store/appStore';
+import { matchProject, getProjectUrl } from '../../utils/idUtils';
+
+export const TrialDashboardPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { currentUser } = useAuthStore();
+  const { projects } = useAppStore();
+  const { workspace, initForCurrentUser, getStats, getStatusBreakdown, getTrendData } = useTrialStore();
+
+  const [bannerVisible, setBannerVisible] = useState(true);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [selectedIteration, setSelectedIteration] = useState('This Iteration');
+  const [selectedTimeRange, setSelectedTimeRange] = useState('Last 7 Days');
+
+  useEffect(() => {
+    if (currentUser?.id) {
+      initForCurrentUser(currentUser.id, currentUser.name, currentUser.email, currentUser.avatarColor);
+    }
+  }, [currentUser?.id, currentUser?.name, currentUser?.email, currentUser?.avatarColor, initForCurrentUser]);
+
+  const targetProject = projects.find((p) => matchProject(p, { projectKey: workspace.projectKey })) || projects[0];
+  const projectWorkspaceUrl = getProjectUrl(targetProject, currentUser?.role || 'MEMBER');
+
+  const stats = getStats();
+  const statusBreakdown = getStatusBreakdown();
+  const trendData = getTrendData();
+  const workItems = workspace.workItems;
+  const completionRate = stats.totalTasks > 0 ? Math.round((stats.completedTasks / stats.totalTasks) * 100) : 0;
+
+  // Key badge color mapping
+  const getKeyBadgeClass = (color: string) => {
+    switch (color) {
+      case 'blue':
+        return 'bg-blue-50 text-blue-600 border border-blue-200/80';
+      case 'purple':
+        return 'bg-purple-50 text-purple-600 border border-purple-200/80';
+      case 'rose':
+        return 'bg-rose-50 text-rose-600 border border-rose-200/80';
+      case 'cyan':
+        return 'bg-cyan-50 text-cyan-700 border border-cyan-200/80';
+      case 'amber':
+        return 'bg-amber-50 text-amber-700 border border-amber-200/80';
+      default:
+        return 'bg-slate-50 text-slate-700 border border-slate-200/80';
+    }
+  };
+
+  // Status badge styling
+  const getStatusBadgeClass = (status: string) => {
+    switch (status) {
+      case 'Done':
+        return 'bg-emerald-50 text-emerald-700 border border-emerald-200/80';
+      case 'In Progress':
+        return 'bg-blue-50 text-blue-700 border border-blue-200/80';
+      case 'To Do':
+        return 'bg-slate-100 text-slate-600 border border-slate-200';
+      case 'Blocked':
+        return 'bg-rose-50 text-rose-700 border border-rose-200/80';
+      default:
+        return 'bg-slate-50 text-slate-600 border border-slate-200';
+    }
+  };
+
+  // Priority badge styling
+  const getPriorityBadgeClass = (priority: string) => {
+    switch (priority) {
+      case 'High':
+        return 'bg-rose-50 text-rose-700 border border-rose-200/70';
+      case 'Medium':
+        return 'bg-amber-50 text-amber-700 border border-amber-200/70';
+      case 'Low':
+        return 'bg-slate-50 text-slate-600 border border-slate-200/70';
+      default:
+        return 'bg-slate-50 text-slate-600 border border-slate-200';
+    }
+  };
+
+  // Feature icon mapping
+  const getFeatureIcon = (icon: string) => {
+    switch (icon) {
+      case 'folder':
+        return <Folder className="w-3.5 h-3.5 text-teal-600 shrink-0" />;
+      case 'edit':
+        return <Edit3 className="w-3.5 h-3.5 text-teal-600 shrink-0" />;
+      case 'git-branch':
+        return <GitBranch className="w-3.5 h-3.5 text-teal-600 shrink-0" />;
+      case 'bar-chart':
+        return <BarChart3 className="w-3.5 h-3.5 text-teal-600 shrink-0" />;
+      case 'layout':
+        return <Layout className="w-3.5 h-3.5 text-teal-600 shrink-0" />;
+      case 'folder-plus':
+        return <FolderPlus className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+      case 'file-text':
+        return <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+      case 'users':
+        return <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+      case 'shield':
+        return <Shield className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+      case 'settings':
+        return <Settings className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+      case 'plug':
+        return <Plug className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+      case 'calendar':
+        return <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+      case 'sparkles':
+        return <Sparkles className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+      default:
+        return <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+    }
+  };
+
+  return (
+    <div className="p-0 space-y-3 w-full">
+      {/* ── Top Trial Alert Banner (Compact & Space-Efficient) ── */}
+      {bannerVisible && (
+        <div className="relative bg-amber-50/80 border border-amber-200/90 rounded-2xl px-3.5 py-2 shadow-2xs transition-all">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            {/* Left info with Crown icon */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <Crown className="w-3.5 h-3.5 fill-amber-500/30" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs sm:text-sm font-black text-slate-900 tracking-tight">
+                    7-Day Limited Trial Active
+                  </span>
+                  <span className="px-2 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold border border-amber-200">
+                    {stats.daysLeft} days left
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 font-medium truncate hidden sm:block">
+                  Explore Limber Lithe core features. Upgrade to Pro for unlimited projects & roles.
+                </p>
+              </div>
+            </div>
+
+            {/* Right compact actions */}
+            <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+              <div className="text-[11px] text-slate-500 font-medium hidden md:block">
+                Expires on <strong className="text-slate-800 font-bold">{stats.expiresOn}</strong>
+              </div>
+
+              <button
+                onClick={() => setUpgradeModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5"
+              >
+                <span>View Plans</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                onClick={() => setBannerVisible(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-amber-100/60 transition-colors cursor-pointer"
+                title="Dismiss banner"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Main Grid Layout: Left / Center (8 cols) & Right Column (4 cols) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        {/* Left / Center Main Content */}
+        <div className="lg:col-span-8 xl:col-span-8 space-y-3.5">
+          {/* Row 1: 4 Stat KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            {/* Card 1: Projects Access */}
+            <div
+              onClick={() => navigate('/projects')}
+              className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs hover:shadow-xs hover:border-teal-300 transition-all cursor-pointer group"
+              title="Click to view all projects"
+            >
+              <div className="flex items-center justify-between mb-2.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <Folder className="w-4 h-4" />
+                  </div>
+                  <span className="text-xs font-bold text-slate-500">Projects Access</span>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-teal-600 group-hover:translate-x-0.5 transition-all" />
+              </div>
+              <div className="text-2xl font-black text-slate-900 tracking-tight">
+                {stats.projectsUsed} / {stats.projectsAllowed}
+              </div>
+              <p className="text-[11px] font-semibold text-teal-600 mt-0.5 truncate flex items-center gap-1">
+                <span>{workspace.projectName}</span>
+                <span className="text-slate-400 font-normal">
+                  &bull; {stats.projectsAllowed - stats.projectsUsed > 0 ? '+1 Slot Available' : 'Max 2 Projects'}
+                </span>
+              </p>
+            </div>
+
+            {/* Card 2: Total Tasks */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs hover:shadow-xs transition-shadow">
+              <div className="flex items-center gap-2.5 mb-2.5">
+                <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center">
+                  <ListTodo className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-bold text-slate-500">Total Tasks</span>
+              </div>
+              <div className="text-2xl font-black text-slate-900 tracking-tight">
+                {stats.totalTasks}
+              </div>
+              <p className="text-[11px] font-medium text-slate-400 mt-0.5">
+                Work items in this project
+              </p>
+            </div>
+
+            {/* Card 3: Completed */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs hover:shadow-xs transition-shadow">
+              <div className="flex items-center gap-2.5 mb-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-bold text-slate-500">Completed</span>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-2xl font-black text-slate-900 tracking-tight">
+                  {stats.completedTasks}
+                </span>
+                <span className="text-xs font-bold text-emerald-600">
+                  {completionRate}% completion rate
+                </span>
+              </div>
+            </div>
+
+            {/* Card 4: In Progress */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs hover:shadow-xs transition-shadow">
+              <div className="flex items-center gap-2.5 mb-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <PlayCircle className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                  <span>▶</span> In Progress
+                </span>
+              </div>
+              <div className="text-2xl font-black text-slate-900 tracking-tight">
+                {stats.inProgressTasks}
+              </div>
+              <p className="text-[11px] font-medium text-slate-400 mt-0.5">
+                Tasks in progress
+              </p>
+            </div>
+          </div>
+
+          {/* Row 2: Charts Row (Task Status Overview Donut & Task Trend Line Chart) */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+            {/* Left Chart Card: Task Status Overview */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col justify-between">
+              <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <h3 className="text-sm font-black text-slate-900">Task Status Overview</h3>
+                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-xs text-slate-700 font-semibold cursor-pointer hover:bg-slate-50">
+                  <span>{selectedIteration}</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-4 py-3">
+                {/* Donut Chart with Center Text */}
+                <div className="relative h-40 flex items-center justify-center">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={statusBreakdown}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={70}
+                        paddingAngle={3}
+                        dataKey="count"
+                      >
+                        {statusBreakdown.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <span className="text-2xl font-black text-slate-900 leading-tight">
+                      {stats.totalTasks}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Total Tasks
+                    </span>
+                  </div>
+                </div>
+
+                {/* Donut Legend */}
+                <div className="space-y-2 pl-2">
+                  {statusBreakdown.map((item) => (
+                    <div key={item.name} className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="font-semibold text-slate-700">{item.name}</span>
+                      </div>
+                      <span className="font-bold text-slate-900">
+                        {item.count} <span className="text-slate-400 font-normal">({item.pct}%)</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Chart Card: Task Trend */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col justify-between">
+              <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <h3 className="text-sm font-black text-slate-900">Task Trend</h3>
+                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-xs text-slate-700 font-semibold cursor-pointer hover:bg-slate-50">
+                  <span>{selectedTimeRange}</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                </div>
+              </div>
+
+              <div className="h-40 pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="inProgressGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis
+                      dataKey="date"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 500 }}
+                    />
+                    <YAxis
+                      domain={[0, 15]}
+                      ticks={[0, 5, 10, 15]}
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 500 }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#ffffff',
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                        fontSize: '11px',
+                        boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="inProgress"
+                      name="In Progress"
+                      stroke="#3b82f6"
+                      strokeWidth={2}
+                      fillOpacity={1}
+                      fill="url(#inProgressGrad)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="completed"
+                      name="Completed"
+                      stroke="#10b981"
+                      strokeWidth={2}
+                      fill="none"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="created"
+                      name="Created"
+                      stroke="#14b8a6"
+                      strokeWidth={1.5}
+                      strokeDasharray="2 2"
+                      fill="none"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Chart Legend */}
+              <div className="flex items-center justify-center gap-6 pt-3 text-[11px] font-semibold text-slate-600 border-t border-slate-100">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span>Completed</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-teal-500" />
+                  <span>Created</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                  <span>In Progress</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Row 3: Recent Work Items Table */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+              <h3 className="text-sm font-black text-slate-900">Recent Work Items</h3>
+              <button
+                onClick={() => navigate('/iterations')}
+                className="flex items-center gap-1 text-xs font-bold text-teal-600 hover:text-teal-700 cursor-pointer"
+              >
+                <span>View All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-slate-50/70 border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    <th className="py-3 px-5">Key</th>
+                    <th className="py-3 px-4">Title</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Priority</th>
+                    <th className="py-3 px-4">Assignee</th>
+                    <th className="py-3 px-4">Updated</th>
+                    <th className="py-3 px-3 text-right"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium">
+                  {workItems.slice(0, 5).map((item) => (
+                    <tr
+                      key={item.id}
+                      onClick={() => navigate(`/member/tasks/${item.key}`)}
+                      className="hover:bg-teal-50/40 transition-colors cursor-pointer group"
+                    >
+                      {/* Key */}
+                      <td className="py-3.5 px-5 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-blue-500" />
+                          <span className={`px-2 py-0.5 rounded-md font-mono font-bold text-[11px] ${getKeyBadgeClass(item.keyColor)}`}>
+                            {item.key}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Title */}
+                      <td className="py-3.5 px-4 font-semibold text-slate-800 max-w-[240px] truncate">
+                        {item.title}
+                      </td>
+
+                      {/* Status */}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${getStatusBadgeClass(item.status)}`}>
+                          {item.status}
+                        </span>
+                      </td>
+
+                      {/* Priority */}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${getPriorityBadgeClass(item.priority)}`}>
+                          {item.priority}
+                        </span>
+                      </td>
+
+                      {/* Assignee */}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {item.assigneeName ? (
+                          <div className="flex items-center gap-2">
+                            <div
+                              className="w-6 h-6 rounded-full text-white text-[10px] font-black flex items-center justify-center shrink-0 shadow-2xs"
+                              style={{ backgroundColor: item.assigneeColor || '#2563eb' }}
+                            >
+                              {item.assigneeInitials}
+                            </div>
+                            <span className="text-slate-700 font-semibold">{item.assigneeName}</span>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 font-medium">—</span>
+                        )}
+                      </td>
+
+                      {/* Updated Date */}
+                      <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
+                        {item.updated}
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                        <button className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column (lg:col-span-4) */}
+        <div className="lg:col-span-4 xl:col-span-4 space-y-3.5">
+          {/* Card 1: Trial vs Pro Feature Comparison */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 tracking-tight">Plan Feature Access</h3>
+                <p className="text-[11px] text-slate-400 font-medium mt-0.5">Trial vs Pro capabilities</p>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/80 text-[10px] font-black uppercase tracking-wider">
+                Trial
+              </span>
+            </div>
+
+            {/* Comparison List */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 pb-1.5 border-b border-slate-100/60">
+                <span>Feature</span>
+                <div className="flex items-center gap-4 text-right">
+                  <span className="w-14 text-center">Trial</span>
+                  <span className="w-16 text-right">Pro Pack</span>
+                </div>
+              </div>
+
+              <div className="space-y-0.5 divide-y divide-slate-100/60 max-h-[440px] overflow-y-auto pr-0.5 no-scrollbar">
+                {TRIAL_VS_PRO_FEATURES.map((feature) => (
+                  <div key={feature.name} className="flex items-center justify-between py-1.5 first:pt-1 text-xs">
+                    {/* Capability Name & Icon */}
+                    <div className="flex items-center gap-2 min-w-0 pr-2">
+                      {getFeatureIcon(feature.icon)}
+                      <span className={`text-[11px] font-semibold truncate ${feature.isUnlockedInTrial ? 'text-slate-800' : 'text-slate-500'}`}>
+                        {feature.name}
+                      </span>
+                    </div>
+
+                    {/* Status Pill Badges */}
+                    <div className="flex items-center gap-3 shrink-0">
+                      {/* Trial Column */}
+                      <div className="w-14 flex justify-center">
+                        {typeof feature.trial === 'string' ? (
+                          <span className="text-[10px] font-bold text-teal-800 bg-teal-50 px-1.5 py-0.2 rounded border border-teal-200/60">
+                            {feature.trial}
+                          </span>
+                        ) : feature.trial ? (
+                          <div className="w-4 h-4 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </div>
+                        ) : (
+                          <Lock className="w-3.5 h-3.5 text-slate-400" />
+                        )}
+                      </div>
+
+                      {/* Pro Column */}
+                      <div className="w-16 flex justify-end">
+                        {typeof feature.pro === 'string' ? (
+                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200/60">
+                            {feature.pro}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.2 rounded">
+                            Unlocked
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <button
+              onClick={() => setUpgradeModalOpen(true)}
+              className="w-full py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer mt-2"
+            >
+              <Crown className="w-4 h-4 fill-white" />
+              <span>Upgrade to Unlock All Features</span>
+            </button>
+          </div>
+
+          {/* Card 2: Need Help? */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <HelpCircle className="w-4.5 h-4.5" />
+              </div>
+              <h4 className="text-sm font-black text-slate-900">Need Help?</h4>
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed font-medium">
+              Check our documentation or contact support for any questions.
+            </p>
+            <button
+              onClick={() => window.open('#', '_blank')}
+              className="w-full py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+              <span>View Help & Support</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Upgrade Modal */}
+      <UpgradeModal
+        isOpen={upgradeModalOpen}
+        onClose={() => setUpgradeModalOpen(false)}
+      />
+    </div>
+  );
+};
